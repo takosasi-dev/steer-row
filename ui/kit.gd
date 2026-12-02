@@ -37,6 +37,19 @@ const SKEW := 0.22  # ボタン・板の傾き(横 ÷ 縦)。題字の斜めと�
 
 static var _fonts := {}
 
+# 立体の絵(v0.4.0。Blender で tools/art/render.py → pack.py が assets/art/ に置く)。無ければ null で、各所は前の図形で描く。
+static var _art := {}
+# 立体の絵が下へ落とす影(画面の左上からの光なので、画面の右下へずらす)。絵がある時だけ描く
+const SHADOW := Color(0.0, 0.0, 0.0, 0.45)
+const SHADOW_OFF := Vector2(4, 5)
+
+
+static func art(name: String) -> Texture2D:
+	if not _art.has(name):
+		var p := "res://assets/art/%s.png" % name
+		_art[name] = load(p) if ResourceLoader.exists(p) else null
+	return _art[name]
+
 
 static func font(weight: int = 400) -> Font:
 	if not _fonts.has(weight):

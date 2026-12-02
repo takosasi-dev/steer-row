@@ -3,7 +3,7 @@
 extends RefCounted
 
 const NAME := "SteerRow"
-const VERSION := "v0.3.0"
+const VERSION := "v0.4.0"
 
 # 操作の案内(画面の下。キーの印は ui/kit.gd の draw_hints が描く。UI の作り直しで足した。v0.3.0)
 const HINT_SELECT := "選ぶ"

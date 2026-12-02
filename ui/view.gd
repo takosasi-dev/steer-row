@@ -8,6 +8,11 @@ const S := preload("res://core/strings.gd")
 const Kit := preload("res://ui/kit.gd")
 
 const TOP_BAND := 64.0  # 上の帯の高さ(v0.3.0)
+# 立体の絵(v0.4.0、Kit.art)
+const CAR_ART_K := 4.0  # 車の絵の px / 画面の px(144 px の絵 = 画面の 36 px 四方。三角 28×14 はその中)
+const DEEP_ALPHA := 0.25  # 道の下の遠い夜の街の濃さ(地が暗いので、明るい地の TakoTower の 0.18 より少し濃く。0.35 は道の外がうるさかった)
+const DEEP_K := 0.6  # 遠い街の流れる速さと大きさ(道に対する割合。1 より小さいほど遠く見える)
+const DEEP_TILE := 1024.0  # 街の絵 1 枚が覆う広さ(街の座標。絵 512 px を 2 倍で敷く)
 
 var rotate_on := true
 var reduce_flash := false
@@ -21,6 +26,7 @@ var flash := {-1: -100000, 1: -100000}  # 壁の側 → 光り始めた時刻(ms
 var draws := 0
 var draw_us: Array = []  # 1 回描くのにかかった時間(usec。NFR-1 の測定が読む)
 
+var _deep := Node2D.new()  # 道の下の遠い夜の街(v0.4.0。道より遅く流す)
 var _static := Node2D.new()  # 動かない物(1 回だけ描く)
 var _dyn := Node2D.new()  # 毎フレーム描く物(関門・跡・光・火花・幽霊・車)
 var _hud := Control.new()  # 画面の下の帯(回らない)
@@ -37,8 +43,11 @@ var _seed := 7
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_deep)
 	add_child(_static)
 	add_child(_dyn)
+	_deep.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	_deep.draw.connect(_draw_deep)
 	add_child(_hud)
 	_static.draw.connect(_draw_static)
 	_dyn.draw.connect(_draw_dyn)
@@ -113,6 +122,11 @@ func _place() -> void:
 	var t := world_transform()
 	_static.transform = t
 	_dyn.transform = t
+	if Kit.art("deep") != null:
+		var c: Dictionary = snap["car"]
+		var screen := t * Vector2(c["x"], c["y"])
+		_deep.transform = Transform2D().translated(-Vector2(c["x"], c["y"])).rotated(cam_r).scaled(Vector2.ONE * B.CAM_ZOOM * DEEP_K).translated(screen)
+		_deep.queue_redraw()
 	_dyn.queue_redraw()
 	_hud.queue_redraw()
 
@@ -202,6 +216,22 @@ func _draw_static() -> void:
 	ci.draw_polyline(_right, Kit.C_WALL, 3.0 * px)
 
 
+# 道の下の遠い夜の街(v0.4.0): 車のまわりを覆うだけ、絵を敷き詰める(敷く始まりは絵の大きさの倍数にそろえて、絵が滑らないように)
+func _draw_deep() -> void:
+	var tex := Kit.art("deep")
+	if tex == null or snap.is_empty():
+		return
+	var c: Dictionary = snap["car"]
+	var p := Vector2(c["x"], c["y"])
+	var half := Vector2(B.SCREEN_W, B.SCREEN_H).length() / (B.CAM_ZOOM * DEEP_K)
+	var lo := ((p - Vector2.ONE * half) / DEEP_TILE).floor() * DEEP_TILE
+	var n := ceilf(half * 2.0 / DEEP_TILE) + 1.0
+	var k := DEEP_TILE / tex.get_size().x
+	_deep.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * k)
+	_deep.draw_texture_rect(tex, Rect2(lo / k, Vector2.ONE * n * DEEP_TILE / k), true, Color(1, 1, 1, DEEP_ALPHA))
+	_deep.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
 # 壁の光と火花の一番明るい不透明度。点滅を弱めると 20% 以下(共通 §3 の 17・NFR-12)。
 func flash_alpha() -> float:
 	return B.REDUCED_FLASH_ALPHA if reduce_flash else 1.0
@@ -237,11 +267,21 @@ func _draw_dyn() -> void:
 		var gp := _car_shape(g)
 		gp.append(gp[0])
 		ci.draw_polyline(gp, Color(Kit.C_GHOST, B.GHOST_ALPHA), 2.5 * px)
-	var me := _car_shape(c)
-	var out := me.duplicate()
-	out.append(me[0])
-	ci.draw_colored_polygon(me, Kit.C_CAR)
-	ci.draw_polyline(out, Kit.C_BG, 1.5 * px)
+	var car_tex := Kit.art("car")
+	if car_tex != null:  # 立体の絵(v0.4.0): 画面の右下へ影、その上に車。車の前(絵の上)を向きにそろえる
+		var turn := heading_angle(c) + PI / 2.0
+		var r := Rect2(-car_tex.get_size() / 2.0, car_tex.get_size())
+		var shadow := ci.transform.affine_inverse().basis_xform(Kit.SHADOW_OFF)  # 画面の向きのずれを世界の座標へ
+		for at: Vector2 in [Vector2(c["x"], c["y"]) + shadow, Vector2(c["x"], c["y"])]:
+			ci.draw_set_transform(at, turn, Vector2.ONE / (B.CAM_ZOOM * CAR_ART_K))
+			ci.draw_texture_rect(car_tex, r, false, Kit.SHADOW if at != Vector2(c["x"], c["y"]) else Color.WHITE)
+		ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+	else:
+		var me := _car_shape(c)
+		var out := me.duplicate()
+		out.append(me[0])
+		ci.draw_colored_polygon(me, Kit.C_CAR)
+		ci.draw_polyline(out, Kit.C_BG, 1.5 * px)
 	if c["drift"]:
 		var h := Vector2(c["hx"], c["hy"])
 		ci.draw_circle(Vector2(c["x"], c["y"]) - h * (B.CAR_LEN * 0.7 / B.CAM_ZOOM), 3.0 * px, Kit.C_WARN)

@@ -1,5 +1,7 @@
 # SteerRow
 
+![SteerRow の見出し: 赤と白の縁石の付いたカーブの道を、水色のフォーミュラの車が走る立体の絵](docs/hero.png)
+
 上から見たタイムアタックのレースです。キーボードの中の段の 10 キー(**A S D F G H J K L ;**)が**ハンドルの角度の目盛り**で、A で左いっぱい、; で右いっぱい、何も押さなければ真っすぐ。隣り合う 2 つを押すと、その間の角度になります。アクセルは自動で、**Space がブレーキ**。3 周のタイムを、前の自分の幽霊と競います。ブラウザで開くだけで遊べます。
 
 **▶ 遊ぶ: https://takosasi-dev.github.io/steer-row/** (デスクトップの Chrome・Edge・Firefox。キーボードで遊びます。インストール不要)
@@ -12,7 +14,7 @@
 
 見た目は「夜のサーキットの計器」です。暗い舗装の地に、選んでいる物は計器の琥珀、自分の車とキーは青、題字とタイムは斜めの Saira、ボタンは傾いた板、画面の切り替わりは市松の帯が横に流れます。
 
-> v0.3.0。人に遊んでもらう確かめはまだです。ハンドルの回る速さ・車の速さ・滑り方は仕様の初期値のままで、人が走って決めた値ではありません。コース 1〜15 は試作で、遊んでから選び直します。
+> v0.4.0。人に遊んでもらう確かめはまだです。ハンドルの回る速さ・車の速さ・滑り方は仕様の初期値のままで、人が走って決めた値ではありません。コース 1〜15 は試作で、遊んでから選び直します。
 
 ## 遊び方
 
@@ -81,12 +83,18 @@ python tools/gd.py run res://tools/make_theme.gd
 pip install fonttools
 python tools/subset_font.py
 python tools/gen_sfx.py
+
+# 立体の絵を作り直す(Blender 4.2。窓を出さない)。見出しとアイコンは共通の合成の道具 hero.py を渡した時だけ
+blender --background --factory-startup --python tools/art/render.py -- <出力フォルダ>
+python tools/art/pack.py <出力フォルダ> [--hero <hero.py のパス>]
+python tools/gd.py import
 ```
 
 `main` に push すると、GitHub Actions がコースの調べ → テスト → Web 書き出し → GitHub Pages への配置を行います(`.github/workflows/pages.yml`)。
 
 ## 開発状況
 
+- v0.4.0(立体の絵)。自分の車を Blender で描いた立体の絵にして、画面の右下へ影を落とし、道の下に遠い夜の街の絵を薄く敷いて道より遅く流しました(画面の回転にも付いていく)。幽霊・道・縁石・関門・火花は前と同じくコードで描きます。絵のファイルが無い時は前の図形で描きます。
 - v0.3.0(画面の作り直し)。全部の画面を窓なしの Chrome で 1280×720・1920×1080・1024×768・2560×1080 に撮って崩れが無いことを見ています(`tests/web/shots.mjs`)。GPU のある本物の画面での動きの滑らかさは未確認です。
 - テストはヘッドレスの Godot で通っています。テスト用の bot(中心線の少し先へ向かう)が 16 本とも 3 周を壁 0 回で走り切ります。
 - 窓なしの Chrome(デスクトップ版の Chrome をヘッドレスで)で、起動から S0 → タイトル → 設定 → キーの確かめ → 入門コース 2 回(本物のキーの押す・離すで走る)→ 一時停止・タブが裏に回った時の一時停止 → 結果 → コピー → コースを選ぶ → W A S D・回転なしで壁に当てる、までを通しています(`tests/web/check.mjs`。キーボードだけで S1 → S6 → S2 も通ります)。保存が `steer-row/save` に入り、開き直しても残り、同じサイトのほかのゲームの保存を消さないこと、読み込みの後 3 分の通信が 0 件なことも見ています。
@@ -96,4 +104,4 @@ python tools/gen_sfx.py
 
 ## ライセンス
 
-MIT(`LICENSE`)。同梱の字体 2 つ(本文の Noto Sans JP、題字と数字の Saira Italic)は SIL Open Font License 1.1 です(`THIRD-PARTY-NOTICES.md`、原文は `assets/fonts/OFL_*.txt`)。
+MIT(`LICENSE`)。同梱の字体 2 つ(本文の Noto Sans JP、題字と数字の Saira Italic)は SIL Open Font License 1.1 です(`THIRD-PARTY-NOTICES.md`、原文は `assets/fonts/OFL_*.txt`)。立体の絵(`assets/art/`・`docs/hero.png`)は `tools/art/` で描いた自作の物で、MIT です。

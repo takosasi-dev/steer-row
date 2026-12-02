@@ -86,3 +86,15 @@ func test_sfx_loaded_and_loops() -> bool:
 	ok(courses <= 300 * 1024, "コースの JSON の合計 300 KB 以下(NFR-7): %d" % courses)
 	print("      効果音 %d バイト、コースの JSON %d バイト" % [total, courses])
 	return true
+
+
+# v0.4.0 の立体の絵(tools/art/): 車は画面の 36 px 四方を View.CAR_ART_K 倍、遠い街は正方形。無い絵の名前は null(前の図形で描く)
+func test_art_files() -> bool:
+	const View := preload("res://ui/view.gd")
+	var car := Kit.art("car")
+	ok(car != null and car.get_size() == Vector2.ONE * 36.0 * View.CAR_ART_K, "車の絵は 36 px 四方の 4 倍")
+	ok(car != null and car.get_size().x >= maxf(B.CAR_LEN, B.CAR_WIDTH) * View.CAR_ART_K, "車の三角が絵に収まる")
+	var deep := Kit.art("deep")
+	ok(deep != null and deep.get_size().x == deep.get_size().y, "遠い街の絵は正方形(縦横に敷き詰める)")
+	ok(Kit.art("no_such_art") == null, "無い絵は null")
+	return true
